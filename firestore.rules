@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    match /settings/branding {
+      allow read: if true;
+      allow write: if isSignedIn() && getUserRole() == 'admin';
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && getUserRole() == 'admin';
+    }
+
+    match /dsc_parameters/{paramId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && getUserRole() == 'admin';
+    }
+
+    match /patients/{hn} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if isSignedIn() && getUserRole() == 'admin';
+
+      match /assessments/{recordId} {
+        allow read, create: if isSignedIn();
+        allow update: if isSignedIn() && (getUserRole() == 'supervisor' || getUserRole() == 'admin');
+        allow delete: if isSignedIn() && getUserRole() == 'admin';
+      }
+    }
+  }
+}
